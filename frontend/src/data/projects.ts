@@ -154,9 +154,9 @@ export const funProjects: Project[] = [
     language: 'LLM / Python / FastAPI',
     status: 'ready',
     description:
-      'Rescue a delayed order. Compare delivery options, approve a change, and see how the agent responds when a carrier runs out of slots.',
+      'See how a delivery agent honors checkout preferences, handles delays and verifies a booking after a timeout.',
     fullDescription:
-      'Rescue a delayed order by choosing a deadline and the delivery methods you accept. The agent checks each package and proposes one option for your approval. Fill the carrier slots before approving to force a new plan, then follow the receipts to see how the agent verifies a timeout without booking twice.',
+      'Try a customer request, from tracking a parcel to changing a delivery. The agent checks permissions, deadlines and merchant costs before booking. Compare automatic recovery with operator review, or change carrier availability to see how the agent replans without booking twice.',
     endpoint: '/api/projects/order-recovery-agent/cases',
     coverImage: orderRecoveryCover,
     slug: 'order-recovery-agent',

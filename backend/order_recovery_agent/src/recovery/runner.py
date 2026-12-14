@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 
-from . import deadlines, logistics, policies, tools
+from . import customer, deadlines, logistics, policies, tools
 from .db import Store, digest, dump, one, rows
 from .domain import (
     GOAL,
@@ -18,6 +18,7 @@ from .domain import (
     local,
     reason,
     stamp,
+    target,
 )
 
 
@@ -99,6 +100,10 @@ class Recovery:
         world=None,
         oid=None,
         limits=None,
+        *,
+        handling=None,
+        saved_methods=(),
+        scenario=None,
     ):
         fixture = fixture or Fixture()
         cid = uuid4().hex[:12]
@@ -162,6 +167,13 @@ class Recovery:
                     redirect=False,
                 )
                 logistics.seed(db, world, fixture)
+            if handling is not None:
+                c.update(handling=handling, scenario=scenario, authorization=None)
+                if saved_methods and c["obs"]["deadline"]:
+                    c["authorization"] = "checkout"
+                    c["obs"]["pickup"] = "reserve_inventory" in saved_methods
+                    for method in c["obs"].get("services", []):
+                        c["obs"][method] = method in saved_methods
             for s in fixture.stock:
                 db.execute(
                     "INSERT OR IGNORE INTO inventory VALUES(?,?,?,?,?,?,7)",
@@ -169,6 +181,16 @@ class Recovery:
                 )
             db.execute("INSERT INTO cases VALUES(?,?,?,?)", (cid, oid, world, dump(c)))
             event(db, c, "goal", goal, "customer", constraints=c["obs"])
+            if c.get("authorization") == "checkout":
+                event(
+                    db,
+                    c,
+                    "consent",
+                    "Loaded saved checkout permissions",
+                    "customer",
+                    allowed=saved_methods,
+                    deadline=c["obs"]["deadline"],
+                )
             db.execute("UPDATE cases SET state=? WHERE id=?", (dump(c), cid))
         return self.resume(cid)
 
@@ -195,14 +217,25 @@ class Recovery:
             )
 
     def answer(
-        self, cid, revision, pickup, friday=None, expedite=False, redirect=False, *, deadline=None
+        self,
+        cid,
+        revision,
+        pickup,
+        friday=None,
+        expedite=False,
+        redirect=False,
+        *,
+        deadline=None,
+        preferred="request",
     ):
         with self.store.claim(cid) as owner:
             if not owner:
                 raise Conflict("Processing is in progress. Refresh the case.")
-            return self._answer(cid, revision, pickup, friday, expedite, redirect, deadline)
+            return self._answer(
+                cid, revision, pickup, friday, expedite, redirect, deadline, preferred
+            )
 
-    def _answer(self, cid, revision, pickup, friday, expedite, redirect, deadline):
+    def _answer(self, cid, revision, pickup, friday, expedite, redirect, deadline, preferred):
         with self.edit(cid, revision) as (db, c):
             if c["phase"] not in ("WAIT_USER", "WAIT_APPROVAL"):
                 raise Conflict("Preferences cannot be changed at this stage.")
@@ -231,6 +264,17 @@ class Recovery:
                 cutoff = deadlines.parse_goal(o["goal"]) if o["pickup"] is None else o["deadline"]
                 if not cutoff:
                     raise Conflict("Confirm the delivery deadline.")
+            if "handling" in c:
+                c["authorization"] = "confirmed"
+                c.pop("alternative", None)
+                if preferred == "request":
+                    o.pop("preferred", None)
+                elif preferred == "earliest":
+                    o["preferred"] = None
+                elif (preferred == "reserve_inventory" and pickup) or consent.get(preferred):
+                    o["preferred"] = preferred
+                else:
+                    raise Conflict("Allow the preferred method or choose a different preference.")
             c["obs"].update(consent)
             c["constraints_version"] += 1
             c["obs"].update(pickup=pickup, deadline=cutoff)
@@ -256,6 +300,7 @@ class Recovery:
                 **({"friday": friday} if friday is not None else {}),
                 **consent,
                 version=c["constraints_version"],
+                preferred=policies.preference(o),
             )
             # Refresh only evidence the policy had collected before the pause.
             # Unseen packages still require an explicit policy decision.
@@ -314,6 +359,48 @@ class Recovery:
         o = c["obs"]
         choices = policies.menu(o)
         actor = c["policy"]
+        if "handling" in c or actor in ("qwen", "deepseek"):
+            if o.get("order") and len(o["order"]["items"]) == len(o["shipments"]):
+                outcome = customer.support_outcome(o)
+                if outcome:
+                    success, message = outcome
+                    with self.edit(c["id"], c["revision"]) as (db, current):
+                        end(db, current, message, success)
+                    return
+            if (
+                c.get("handling") == "automatic"
+                and "options" in o
+                and not c.get("offered_extension")
+                and not policies.ranked_options(o)
+            ):
+                # When time is the only blocker, give the customer one opportunity
+                # to change the deadline. Never silently move their cutoff.
+                package = target(o)
+                later = sorted(
+                    v["ready"]
+                    for v in o["options"]
+                    if package
+                    and (package["status"] == "missed" or v["ready"] < package["eta"])
+                    and v["ready"] >= o["deadline"]
+                    and not v["fee"]
+                    and v.get("cost", 0) <= v.get("remaining", 0)
+                )
+                if later:
+                    with self.edit(c["id"], c["revision"]) as (db, current):
+                        current.update(
+                            phase="WAIT_USER", alternative=later[0], offered_extension=True
+                        )
+                        event(
+                            db,
+                            current,
+                            "ask_user",
+                            f"Earliest available: {local(later[0])}. Can you accept a later deadline?",
+                        )
+                    return
+            choices = policies.web_menu(o, choices, enforce_preference=actor != "qwen")
+            if actor == "qwen" and len(choices) == 1:
+                # A forced step is a workflow rule. Spend inference only on real choices.
+                actor = "workflow"
         # Charge before dispatch. A crash must not restore a spent call.
         with self.edit(c["id"], c["revision"]) as (db, c):
             c["left"]["decisions"] -= 1
@@ -321,11 +408,12 @@ class Recovery:
             event(db, c, "dispatch", "Request a policy decision", policy=actor)
         start = time.monotonic()
         try:
-            choice = (
-                policies.fixed(o, choices)
-                if actor == "fixed"
-                else self.model(o, choices, c["left"]["ms"] / 1000)
-            )
+            if actor == "workflow":
+                choice = next(iter(choices))
+            elif actor == "fixed":
+                choice = policies.fixed(o, choices)
+            else:
+                choice = self.model(o, choices, c["left"]["ms"] / 1000)
             if not isinstance(choice, str) or choice not in choices:
                 choice = "invalid"
         except (ValueError, TypeError, KeyError, IndexError):
@@ -355,8 +443,24 @@ class Recovery:
                 )
             if choice == "invalid" and actor in ("qwen", "deepseek"):
                 return end(db, c, "The model returned an invalid menu choice.")
+            if actor == "qwen" and choice.startswith("offer_"):
+                preferred_menu = policies.web_menu(o, choices)
+                if choice not in preferred_menu:
+                    suggestion = choice
+                    choice = next(iter(preferred_menu))
+                    event(
+                        db,
+                        c,
+                        "preference",
+                        "Prioritized the customer's eligible first choice",
+                        "policy",
+                        suggested=suggestion,
+                        selected=choice,
+                    )
             try:
                 self.apply(db, c, choice)
+                if c["phase"] == "WAIT_APPROVAL" and c.get("handling") == "automatic":
+                    return self.authorize(db, c, tools.proposal(db, c), True, "policy")
             except Conflict as exc:
                 c["errors"] += 1
                 c["obs"]["last_error"] = f"{choice} rejected. {exc}"
@@ -473,35 +577,45 @@ class Recovery:
                 or digest({k: v for k, v in p.items() if k != "digest"}) != signature
             ):
                 raise Conflict("The proposal version or digest does not match.")
-            db.execute(
-                "INSERT INTO approvals VALUES(?,?,?,?,?,?)",
-                (cid, version, signature, "operator", approved, self.now()),
-            )
-            event(
-                db,
-                c,
-                "approval",
-                f"Operator {'approved' if approved else 'rejected'} proposal v{version}",
-                "operator",
-                digest=signature,
-                approved=approved,
-            )
-            if not approved:
-                end(db, c, "The operator rejected the proposal.")
-            elif (
-                c["left"]["tools"] < (3 if p["action"] == "reserve_inventory" else 4)
-                or c["left"]["ms"] < 100
-            ):
-                end(db, c, "Insufficient budget to execute and verify the action.")
-            else:
-                c.update(phase="EXECUTING", key=digest([cid, signature]))
-                db.execute(
-                    "INSERT INTO actions(key,cid,version,status) VALUES(?,?,?,'PENDING')",
-                    (c["key"], cid, version),
-                )
-        if c["phase"] == "EXECUTING":
-            self.execute(cid, c["key"])
+            key = self.authorize(db, c, p, approved, "operator")
+        if key:
+            self.execute(cid, key)
         return self._advance(cid)
+
+    def authorize(self, db, c, p, approved, actor):
+        """Both paths bind an approval to the exact proposal before a business write."""
+        if actor == "policy" and not tools.automatic_allowed(c, p):
+            raise Conflict("Automatic processing requires confirmed permissions.")
+        cid, version, signature = c["id"], p["version"], p["digest"]
+        db.execute(
+            "INSERT INTO approvals VALUES(?,?,?,?,?,?)",
+            (cid, version, signature, actor, approved, self.now()),
+        )
+        event(
+            db,
+            c,
+            "approval",
+            f"Automatically authorized proposal v{version}"
+            if actor == "policy"
+            else f"Operator {'approved' if approved else 'rejected'} proposal v{version}",
+            actor,
+            digest=signature,
+            approved=approved,
+        )
+        if not approved:
+            end(db, c, "The operator rejected the proposal.")
+        elif (
+            c["left"]["tools"] < (3 if p["action"] == "reserve_inventory" else 4)
+            or c["left"]["ms"] < 100
+        ):
+            end(db, c, "Insufficient budget to execute and verify the action.")
+        else:
+            c.update(phase="EXECUTING", key=digest([cid, signature]))
+            db.execute(
+                "INSERT INTO actions(key,cid,version,status) VALUES(?,?,?,'PENDING')",
+                (c["key"], cid, version),
+            )
+            return c["key"]
 
     def execute(self, cid, key):
         # Only the approval owner calls this. Recovery always reconciles first.
@@ -797,7 +911,9 @@ class Recovery:
                     with self.edit(cid, c["revision"]) as (db, current):
                         end(db, current, "Call or time budget exhausted.")
                 else:
-                    self.decide(c)
+                    key = self.decide(c)
+                    if key:
+                        self.execute(cid, key)
             elif c["phase"] in ("EXECUTING", "VERIFYING"):
                 self.verify(cid)
             else:

@@ -27,25 +27,73 @@ Return only a menu key."""
 def preferred_method(goal):
     """Expose the same explicit preference to both policies, without granting consent."""
     patterns = {
-        "expedite": r"express(?: delivery)?|home delivery|delivery to my home",
-        "redirect": r"(?:the )?(?:office|reception|redirect|front desk)",
-        "reserve_inventory": r"(?:free )?pick[ -]?up|collecting|picking it up",
+        "expedite": r"express(?: delivery)?|home delivery|delivery to my home|my home|(?<!way )home|expedited shipping",
+        "redirect": r"(?:the |my )?(?:office|reception|redirect|front desk|workplace)",
+        "reserve_inventory": r"(?:free )?pick[ -]?up|collect(?:ing)?|picking it up|pick it up",
     }
     chinese = {
-        "expedite": r"原址|送到家|加急",
-        "redirect": r"前台|公司|改派",
-        "reserve_inventory": "自提",
+        "expedite": r"原址|送到家|送货上门|送家里|加急|快递到家",
+        "redirect": r"前台|公司|办公室|改派",
+        "reserve_inventory": r"自提|自取|到店取",
     }
-    if re.search(r"\b(?:not|never|don't|wouldn't)\s+(?:prefer|prioritize)\b", goal, re.I):
-        return None
-    for action, pattern in patterns.items():
+    text = goal.casefold().replace("’", "'")
+    matches = set()
+    for clause in re.split(r"[,，。;；.!？?\n]|\bbut\b|但是", text):
         if re.search(
-            rf"\b(?:prefer|prioritize)\s+(?:{pattern})\b|优先.{{0,3}}(?:{chinese[action]})",
-            goal,
-            re.I,
+            r"\b(?:not|never|don't|wouldn't|can't|no)\b|不想|不要|不希望|别|不优先|不喜欢|不方便", clause
         ):
-            return action
-    return None
+            continue
+        for action, pattern in patterns.items():
+            if re.search(
+                rf"\b(?:prefer|prioritize|would rather|would like|please|only|first choice is)"
+                rf"\s+(?:to |use |deliver to |send it to )?(?:{pattern})\b"
+                rf"|\b(?:{pattern})\s+(?:is my first choice|only|is preferred)\b"
+                rf"|\b(?:{pattern})\b.{{0,45}}?\b(?:(?:is|would be) (?:the )?"
+                rf"(?:easiest|best|most convenient)|works best)\b"
+                rf"|(?:优先|首选|希望|最好|更想|想要|只要|只能|请).{{0,6}}?(?:{chinese[action]})"
+                rf"|(?:{chinese[action]})(?:优先|是首选|.{{0,5}}?(?:更|最)方便)",
+                clause,
+            ):
+                matches.add(action)
+    return next(iter(matches)) if len(matches) == 1 else None
+
+
+def preference(obs):
+    return obs["preferred"] if "preferred" in obs else preferred_method(obs["goal"])
+
+
+def ranked_options(obs):
+    preferred = preference(obs)
+    return sorted(
+        (v for v in obs.get("options", []) if eligible(obs, v)),
+        key=lambda v: (
+            v.get("action", "reserve_inventory") != preferred,
+            v["ready"],
+            v.get("cost", 0),
+            v["site"],
+        ),
+    )
+
+
+def web_menu(obs, choices, *, enforce_preference=True):
+    """Models may choose among safe options, never skip checks or outrank a valid preference."""
+    tracking = {key: label for key, label in choices.items() if key.startswith("track_")}
+    if tracking:
+        return tracking
+    if "options" in obs:
+        valid = ranked_options(obs)
+        preferred = preference(obs)
+        matches = [v for v in valid if v.get("action", "reserve_inventory") == preferred]
+        if not enforce_preference:
+            matches = []
+        if obs.get("preferred", "request") is None:
+            valid = valid[:1]
+        offers = ["offer_" + v["site"] for v in (matches or valid)]
+        if offers:
+            return {key: choices[key] for key in offers}
+        return {"handoff": choices["handoff"]}
+    required = {key: value for key, value in choices.items() if key != "handoff"}
+    return required or choices
 
 
 def menu(o):
@@ -76,7 +124,7 @@ def menu(o):
                 elif "options" not in o:
                     m["find"] = "Find current options and fees for " + t["id"]
                 else:
-                    preferred = preferred_method(o["goal"])
+                    preferred = preference(o)
                     for opt in o["options"]:
                         method = opt.get("action", "reserve_inventory")
                         marker = (
@@ -85,20 +133,15 @@ def menu(o):
                             else ""
                         )
                         m["offer_" + opt["site"]] = (
-                            "Request approval for " + opt["site"] + " · " + LABELS[method] + marker
+                            "Propose " + opt["site"] + " · " + LABELS[method] + marker
                         )
     m["handoff"] = "Refer to an operator"
     return m
 
 
 def fixed(obs, choices):
-    options = sorted(obs.get("options", []), key=lambda v: (v["ready"], v["fee"], v["site"]))
-    preferred = preferred_method(obs["goal"])
-    if preferred:
-        options.sort(key=lambda v: v.get("action", "reserve_inventory") != preferred)
-    for v in options:
-        if eligible(obs, v):
-            return "offer_" + v["site"]
+    for option in ranked_options(obs):
+        return "offer_" + option["site"]
     return "handoff" if "options" in obs else next(iter(choices))
 
 

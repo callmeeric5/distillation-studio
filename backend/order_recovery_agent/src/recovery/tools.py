@@ -1,6 +1,6 @@
 import json
 
-from . import logistics
+from . import logistics, policies
 from .db import digest, one, rows
 from .domain import Conflict, eligible, target
 
@@ -91,6 +91,19 @@ def build_proposal(c, opt, now):
     )
 
 
+def automatic_allowed(c, proposal):
+    """The model cannot authorize a change or supply the amount or destination."""
+    obs = c["obs"]
+    return (
+        c.get("handling") == "automatic"
+        and c.get("authorization") in ("checkout", "confirmed")
+        and proposal["constraints_version"] == c["constraints_version"]
+        and proposal["deadline"] == obs["deadline"]
+        and eligible(obs, proposal)
+        and ("offer_" + proposal["site"]) in policies.web_menu(obs, policies.menu(obs))
+    )
+
+
 def guard(db, c, p, now):
     """Must run under the same write lock as the stock change."""
     a = one(db, "SELECT * FROM approvals WHERE cid=? AND version=?", c["id"], c["version"])
@@ -98,7 +111,7 @@ def guard(db, c, p, now):
     if (
         not a
         or not a["approved"]
-        or a["actor"] != "operator"
+        or not (a["actor"] == "operator" or (a["actor"] == "policy" and automatic_allowed(c, p)))
         or p["digest"] != digest(body)
         or a["digest"] != p["digest"]
         or c["key"] != digest([c["id"], p["digest"]])

@@ -5,8 +5,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from backend.order_recovery_agent.src.recovery.customer import EXAMPLE, EXAMPLES
 from backend.order_recovery_agent.src.recovery.providers import DEEPSEEK_MODEL
-from backend.order_recovery_agent.src.recovery.workbench import EXAMPLE, SCENARIOS
+from backend.order_recovery_agent.src.recovery.workbench import SCENARIOS
 
 from . import service
 from .schemas import Answer, Approval, Case, Change, Config, NewCase
@@ -47,6 +48,7 @@ Credentials = Annotated[tuple[str, str], Depends(credentials)]
 def config() -> Config:
     return Config(
         goal=EXAMPLE,
+        examples=EXAMPLES,
         scenarios=SCENARIOS,
         policies={
             "fixed": "Fixed workflow",

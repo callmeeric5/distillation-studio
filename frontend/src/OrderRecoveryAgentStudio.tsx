@@ -99,17 +99,69 @@ function NewCaseForm({
 }) {
   const [policy, setPolicy] = useState<Policy>(current?.policy ?? 'fixed');
   const [key, setKey] = useState('');
+  const [example, setExample] = useState(
+    () =>
+      Object.keys(config.examples).find(
+        (id) =>
+          current?.authorization !== 'confirmed' &&
+          config.examples[id].goal === current?.goal &&
+          config.examples[id].scenario === current?.scenario,
+      ) ?? (current ? '' : 'office'),
+  );
+  const [scenario, setScenario] = useState(current?.scenario ?? 'mixed');
+  const [goal, setGoal] = useState(current?.goal ?? config.goal);
+  const preset = config.examples[example];
+  const [review, setReview] = useState(false);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    onStart({ goal: String(data.get('goal')).trim(), scenario: String(data.get('scenario')), policy }, key);
+    onStart(
+      {
+        goal: goal.trim(),
+        scenario,
+        policy,
+        handling: review ? 'review' : 'automatic',
+        example: example || undefined,
+      },
+      key,
+    );
   }
   return (
     <form className="grid min-w-0 gap-5" onSubmit={submit}>
       <h4 className={title}>New case</h4>
       <label className={label}>
+        Customer request
+        <select
+          className={field}
+          value={example}
+          onChange={(event) => {
+            const id = event.target.value;
+            const item = config.examples[id];
+            setExample(id);
+            if (item) {
+              setScenario(item.scenario);
+              setGoal(item.goal);
+            }
+          }}
+        >
+          <option value="">Custom request</option>
+          {Object.entries(config.examples).map(([id, entry]) => (
+            <option key={id} value={id}>
+              {entry.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={label}>
         Scenario
-        <select className={field} name="scenario" defaultValue="mixed">
+        <select
+          className={field}
+          name="scenario"
+          value={scenario}
+          onChange={(event) => {
+            setScenario(event.target.value);
+            setExample('');
+          }}
+        >
           {Object.entries(config.scenarios).map(([id, name]) => (
             <option key={id} value={id}>
               {name}
@@ -125,7 +177,11 @@ function NewCaseForm({
           rows={3}
           maxLength={240}
           required
-          defaultValue={current?.goal ?? config.goal}
+          value={goal}
+          onChange={(event) => {
+            setGoal(event.target.value);
+            setExample('');
+          }}
         />
         <span className="font-normal">
           Use fictional details only. Try a weekday and time in English or Chinese.
@@ -148,9 +204,30 @@ function NewCaseForm({
           ))}
         </select>
       </label>
+      {preset?.allowed.length > 0 ? (
+        <p className={muted}>
+          Saved checkout permissions · {preset.allowed.map((m) => methods[m]).join(' · ')}
+        </p>
+      ) : (
+        <p className={muted}>No saved permissions. The agent will ask before changing a delivery.</p>
+      )}
+      <label className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          className="mt-1 size-5 shrink-0 accent-[#c96442]"
+          checked={review}
+          onChange={(event) => setReview(event.target.checked)}
+        />
+        <span>
+          Require operator approval before booking
+          <span className={muted + ' block'}>
+            Leave unchecked to automatically book an authorized, no-fee option within budget.
+          </span>
+        </span>
+      </label>
       {policy === 'deepseek' && <KeyField value={key} onChange={setKey} />}
       <div className="flex flex-wrap gap-3">
-        <button className={primary} disabled={policy === 'deepseek' && !key.trim()}>
+        <button className={primary} disabled={!goal.trim() || (policy === 'deepseek' && !key.trim())}>
           Start simulation
         </button>
         {current && (
@@ -237,6 +314,7 @@ function Preferences({
     event.preventDefault();
     const values = new FormData(event.currentTarget);
     onAnswer({
+      preferred: values.get('preferred') as Answers['preferred'],
       pickup: values.get('pickup') === 'yes',
       deadline: deadline === 'custom' ? String(values.get('cutoff')) : deadline,
       redirect: values.has('redirect'),
@@ -246,7 +324,15 @@ function Preferences({
   return (
     <form onSubmit={submit} className="grid gap-5">
       <div>
-        <h4 className={title}>Confirm preferences</h4>
+        <h4 className={title}>
+          {c.alternative ? 'Can you accept a later delivery?' : 'Confirm preferences'}
+        </h4>
+        {c.alternative && (
+          <p className="mt-2 text-[#8a4429]">
+            The earliest option is {when(c.alternative)}. Choose a later cutoff to continue, or keep the
+            original deadline for operator review. Nothing has been booked.
+          </p>
+        )}
         <p className={muted + ' mt-1'}>Choose which alternatives you accept at no extra charge.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -302,8 +388,29 @@ function Preferences({
           {service === 'redirect' ? 'Allow delivery to office reception' : 'Allow express delivery'}
         </label>
       ))}
+      <label className={label}>
+        Preferred method
+        <select name="preferred" className={field} defaultValue={c.preference_setting}>
+          <option value="request">
+            Use customer request
+            {c.preferred && c.preference_setting === 'request' ? ' · ' + methods[c.preferred] : ''}
+          </option>
+          <option value="earliest">Earliest available</option>
+          <option value="reserve_inventory">Free pickup</option>
+          {(Object.keys(c.services) as Service[]).map((service) => (
+            <option key={service} value={service}>
+              {methods[service]}
+            </option>
+          ))}
+        </select>
+        <span className="font-normal">
+          Only allow methods you would accept if your first choice is unavailable.
+        </span>
+      </label>
       <div className="flex flex-wrap gap-3">
-        <button className={primary}>Confirm and continue</button>
+        <button className={primary}>
+          {c.handling === 'automatic' ? 'Confirm and book if eligible' : 'Confirm and continue'}
+        </button>
         {c.phase === 'WAIT_APPROVAL' && (
           <button type="button" className={button} onClick={onCancel}>
             Back to approval
@@ -311,6 +418,42 @@ function Preferences({
         )}
       </div>
     </form>
+  );
+}
+
+function Options({ c }: { c: RecoveryCase }) {
+  if (!c.options.length) return null;
+  return (
+    <div className="grid gap-3">
+      {c.explanation && !c.stale && <p className={muted}>{c.explanation}</p>}
+      <div className="overflow-hidden rounded-xl border border-[#e8e3d6]">
+        {c.options.map((o) => {
+          const selected = o.site === c.proposal?.site;
+          return (
+            <div
+              className={
+                'flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e3d6] p-3 last:border-0 ' +
+                (selected ? 'bg-[#f7f2e8]' : '')
+              }
+              key={o.site}
+            >
+              <div>
+                <strong>
+                  {methods[o.action]}
+                  {o.action === 'reserve_inventory' && ' at ' + o.site}
+                </strong>
+                <p className={muted}>
+                  {when(o.ready)} · Merchant {money(o.cost)} · Customer {money(o.fee)}
+                </p>
+              </div>
+              <span className="text-sm font-semibold text-[#8a4429]">
+                {selected ? (c.stale ? 'Changed' : c.phase === 'RESOLVED' ? 'Booked' : 'Proposed') : o.reason}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -335,33 +478,7 @@ function Approval({
           Edit preferences
         </button>
       </div>
-      <div className="overflow-hidden rounded-xl border border-[#e8e3d6]">
-        {c.options.map((o) => {
-          const selected = o.site === p.site;
-          return (
-            <div
-              className={
-                'flex flex-wrap items-center justify-between gap-2 border-b border-[#e8e3d6] p-3 last:border-0 ' +
-                (selected ? 'bg-[#f7f2e8]' : '')
-              }
-              key={o.site}
-            >
-              <div>
-                <strong>
-                  {methods[o.action]}
-                  {o.action === 'reserve_inventory' && ' at ' + o.site}
-                </strong>
-                <p className={muted}>
-                  {when(o.ready)} · Merchant {money(o.cost)} · Customer {money(o.fee)}
-                </p>
-              </div>
-              <span className="text-sm font-semibold text-[#8a4429]">
-                {selected ? (c.stale ? 'Changed' : 'Proposed') : o.eligible ? 'Eligible' : 'Ineligible'}
-              </span>
-            </div>
-          );
-        })}
-      </div>
+      <Options c={c} />
       <div>
         <h5 className="text-lg font-semibold">
           Proposal v{p.version} · {methods[p.action]} for {p.shipment}
@@ -472,7 +589,13 @@ export function OrderRecoveryAgentStudio({
         const previous = recentCases()[0];
         const c = previous
           ? await recovery.read(previous.id)
-          : await recovery.create({ goal: settings.goal, scenario: 'mixed', policy: 'fixed' });
+          : await recovery.create({
+              goal: settings.goal,
+              scenario: 'mixed',
+              policy: 'fixed',
+              example: 'office',
+              handling: 'automatic',
+            });
         if (active) {
           remember(c);
           setCurrent(c);
@@ -616,7 +739,10 @@ export function OrderRecoveryAgentStudio({
                 <span className="rounded-full bg-[#f4f1e8] px-3 py-1 text-sm font-semibold">
                   {phases[c.phase]}
                 </span>
-                <span className={muted}>{config?.policies[c.policy]}</span>
+                <span className={muted}>
+                  {config?.policies[c.policy]} ·{' '}
+                  {c.handling === 'automatic' ? 'Automatic' : 'Operator approval'}
+                </span>
                 <button
                   className="text-sm font-semibold text-[#8a4429] hover:underline sm:ml-auto"
                   onClick={() => run(() => recovery.read(c.id))}
@@ -638,14 +764,18 @@ export function OrderRecoveryAgentStudio({
                 onStart={(input, secret) => run(() => recovery.create(input, secret), secret)}
               />
               <section className={panel + ' self-start'}>
-                <h4 className={title}>Try a split order</h4>
+                <h4 className={title}>What can run automatically?</h4>
                 <p className={muted + ' mt-3'}>
-                  Allow pickup, express delivery and office reception. Once the agent proposes a route, fill
-                  its carrier slots before approving.
+                  Try delivery to reception, free pickup or express delivery. Saved permissions let the agent
+                  book immediately. Editing a request clears those permissions.
                 </p>
                 <p className={muted + ' mt-3'}>
-                  Watch the agent check availability again and ask for fresh approval. A lost response after
-                  booking will test how it verifies the change.
+                  To test replanning, choose delivery to reception and require operator approval. Fill carrier
+                  slots before approving the first proposal.
+                </p>
+                <p className={muted + ' mt-3'}>
+                  Tracking only reads the order. Refunds, lost parcels and new addresses need specialist
+                  review.
                 </p>
               </section>
             </div>
@@ -658,6 +788,7 @@ export function OrderRecoveryAgentStudio({
                     <blockquote className="mt-1 font-serif text-xl leading-7">“{c.goal}”</blockquote>
                     {c.pickup !== null && (
                       <p className={muted + ' mt-2'}>
+                        {c.authorization === 'checkout' ? 'Saved at checkout' : 'Confirmed by customer'} ·{' '}
                         {c.deadline.label} · {c.pickup ? 'Pickup allowed' : 'Pickup declined'}
                         {(Object.keys(c.services) as Service[]).map(
                           (s) => ' · ' + methods[s] + (c.services[s] ? ' allowed' : ' declined'),
@@ -685,13 +816,22 @@ export function OrderRecoveryAgentStudio({
                         decide={(approved) => run(() => recovery.approve(c, approved, modelKey))}
                       />
                     ) : c.result ? (
-                      <section className={panel}>
-                        <h4 className={title}>
-                          {c.phase === 'RESOLVED' ? 'Order resolved' : 'Operator review'}
-                        </h4>
-                        <p className="mt-3 mb-5 leading-7">{c.result}</p>
-                        <button className={button} onClick={newCase}>
-                          Start again with this goal
+                      <section className="grid gap-5">
+                        <div className={panel}>
+                          <h4 className={title}>
+                            {c.phase === 'HANDOFF'
+                              ? 'Operator review'
+                              : !c.proposal
+                                ? 'Request resolved'
+                                : c.handling === 'automatic'
+                                  ? 'Resolved automatically'
+                                  : 'Order resolved'}
+                          </h4>
+                          <p className="mt-2 leading-7">{c.result}</p>
+                        </div>
+                        {c.phase === 'RESOLVED' && <Options c={c} />}
+                        <button className={primary + ' w-fit'} onClick={newCase}>
+                          Try another request
                         </button>
                       </section>
                     ) : (

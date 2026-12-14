@@ -2,13 +2,34 @@ const base = '/api/projects/order-recovery-agent';
 
 export type Policy = 'fixed' | 'qwen' | 'deepseek';
 export type Service = 'expedite' | 'redirect';
-export type Config = { goal: string; scenarios: Record<string, string>; policies: Record<Policy, string> };
-export type NewCase = { goal: string; scenario: string; policy: Policy };
-export type Answers = { pickup: boolean; deadline: string; expedite: boolean; redirect: boolean };
+type Delivery = Service | 'reserve_inventory';
+type Handling = 'automatic' | 'review';
+type Preference = 'request' | 'earliest' | Delivery;
+type Example = { label: string; scenario: string; goal: string; allowed: Delivery[] };
+export type Config = {
+  goal: string;
+  scenarios: Record<string, string>;
+  policies: Record<Policy, string>;
+  examples: Record<string, Example>;
+};
+export type NewCase = {
+  goal: string;
+  scenario: string;
+  policy: Policy;
+  handling: Handling;
+  example?: string;
+};
+export type Answers = {
+  pickup: boolean;
+  deadline: string;
+  expedite: boolean;
+  redirect: boolean;
+  preferred: Preference;
+};
 
 type Method = {
   site: string;
-  action: Service | 'reserve_inventory';
+  action: Delivery;
   ready: string;
   fee: number;
   cost: number;
@@ -26,6 +47,13 @@ export type RecoveryCase = {
   id: string;
   oid: string;
   revision: number;
+  scenario: string;
+  handling: Handling;
+  authorization: 'checkout' | 'confirmed' | null;
+  preferred: Delivery | null;
+  preference_setting: Preference;
+  explanation: string | null;
+  alternative: string | null;
   phase: 'WAIT_USER' | 'WAIT_APPROVAL' | 'RESOLVED' | 'HANDOFF' | 'RUNNING' | 'EXECUTING' | 'VERIFYING';
   goal: string;
   policy: Policy;
@@ -41,7 +69,7 @@ export type RecoveryCase = {
   };
   packages: Package[];
   remaining: number | null;
-  options: (Method & { eligible: boolean })[];
+  options: (Method & { eligible: boolean; reason: string })[];
   proposal: (Method & { shipment: string; expires: number; version: number; digest: string }) | null;
   change: 'stock' | 'capacity' | null;
   stale: boolean;

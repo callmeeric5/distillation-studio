@@ -68,6 +68,27 @@ DeepSeek uses the visitor's key for each request and sends only observed
 simulation data and the action menu. It may incur provider charges. Keep
 goals fictional. A page refresh requires re-entering the key.
 
+The website opens a split order with simulated checkout permissions. Use **New
+case** to try 13 customer requests across the logistics scenarios. Editing the
+request or scenario clears the saved permissions. The customer can then confirm
+allowed methods, a deadline in Paris time and a preferred method. The server
+checks authorization, zero customer fees, merchant budget and a strict cutoff
+before prioritizing the preferred option. Qwen chooses among eligible actions
+when there is a choice. The timeline records any preference correction.
+
+Automatic mode binds authorization to the exact proposal and checks it again
+at commit. A later cutoff requires customer confirmation. Select **Require
+operator approval before booking** to simulate lost capacity and review a new
+proposal. Tracking is read-only. Missing deliveries, damage, cancellation,
+returns and address changes end with a simulated referral. The demo creates
+no support ticket, refund or shipment.
+
+For a commerce pilot, start with read-only recommendations on historical
+orders. The demo has a fixed simulation week and handles one affected unit.
+Live writes would require authenticated order ownership and consent, durable
+case storage, live inventory and carrier quotes, idempotent fulfillment APIs,
+reconciliation of delayed events, notifications and a staffed escalation queue.
+
 The browser stores a random bearer token and recent case IDs and statuses in
 session storage. Each session has a temporary SQLite database, up to 50 cases
 and a one-hour idle limit. The current single API worker manages up to 512

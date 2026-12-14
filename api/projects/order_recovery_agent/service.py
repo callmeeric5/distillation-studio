@@ -13,6 +13,7 @@ from typing import Literal
 import httpx
 from fastapi import HTTPException
 
+from backend.order_recovery_agent.src.recovery.customer import start_case
 from backend.order_recovery_agent.src.recovery.domain import PRESETS, Conflict
 from backend.order_recovery_agent.src.recovery.providers import (
     select_deepseek,
@@ -119,7 +120,7 @@ def run(
         try:
             if creating:
                 with model_for(engine, body.policy, key):
-                    case = engine.start(PRESETS[body.scenario], body.policy, body.goal)
+                    case = start_case(engine, **body.model_dump())
                     session.count += 1
             else:
                 try:
@@ -136,7 +137,11 @@ def run(
                             case = engine.answer(cid, **body.model_dump())
                         elif isinstance(body, Approval):
                             case = engine.approve(
-                                cid, body.revision, body.version, body.digest, body.approved
+                                cid,
+                                body.revision,
+                                body.version,
+                                body.digest,
+                                body.approved,
                             )
                         else:
                             case = engine.resume(cid)

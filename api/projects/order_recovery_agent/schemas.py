@@ -2,13 +2,18 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend.order_recovery_agent.src.recovery.workbench import EXAMPLE
+from backend.order_recovery_agent.src.recovery.customer import EXAMPLE, Example
 
 Policy = Literal["fixed", "qwen", "deepseek"]
 Method = Literal["expedite", "redirect", "reserve_inventory"]
 
 
+Handling = Literal["automatic", "review"]
+Preference = Method | Literal["request", "earliest"]
+
+
 class Config(BaseModel):
+    examples: dict[str, Example]
     scenarios: dict[str, str]
     policies: dict[Policy, str]
     goal: str
@@ -22,6 +27,8 @@ class NewCase(Input):
     goal: str = Field(default=EXAMPLE, min_length=1, max_length=240)
     scenario: str = Field(default="mixed", max_length=32)
     policy: Policy = "fixed"
+    handling: Handling = "review"
+    example: str | None = Field(default=None, max_length=32)
 
 
 class Revision(Input):
@@ -33,6 +40,7 @@ class Change(Revision):
 
 
 class Answer(Revision):
+    preferred: Preference = "request"
     pickup: bool
     deadline: str = Field(min_length=1, max_length=32)
     expedite: bool = False
@@ -84,6 +92,7 @@ class MethodInfo(BaseModel):
 
 
 class Option(MethodInfo):
+    reason: str
     eligible: bool
 
 
@@ -104,10 +113,23 @@ class Event(BaseModel):
 
 
 class Case(BaseModel):
+    scenario: str
+    handling: Handling
+    authorization: Literal["confirmed", "checkout"] | None
+    preferred: Method | None
+    preference_setting: Preference
+    explanation: str | None
+    alternative: str | None
     id: str
     oid: str
     phase: Literal[
-        "RUNNING", "WAIT_USER", "WAIT_APPROVAL", "EXECUTING", "VERIFYING", "HANDOFF", "RESOLVED"
+        "RUNNING",
+        "WAIT_USER",
+        "WAIT_APPROVAL",
+        "EXECUTING",
+        "VERIFYING",
+        "HANDOFF",
+        "RESOLVED",
     ]
     revision: int
     policy: Policy
