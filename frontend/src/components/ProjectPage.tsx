@@ -3,6 +3,7 @@ import { AgentSmithStudio } from '../AgentSmithStudio';
 import { CallMeMaybeStudio } from '../CallMeMaybeStudio';
 import { CodexionStudio } from '../CodexionStudio';
 import { FlyInStudio } from '../FlyInStudio';
+import { OrderRecoveryAgentStudio } from '../OrderRecoveryAgentStudio';
 import { PacManStudio } from '../PacManStudio';
 import { PushSwapStudio } from '../PushSwapStudio';
 import { RagStudio } from '../RagStudio';
@@ -58,6 +59,16 @@ export function ProjectPage({
   if (project.slug === 'flyin') {
     return (
       <FlyInStudio
+        description={project.description}
+        fullDescription={project.fullDescription}
+        onBack={onBack}
+      />
+    );
+  }
+
+  if (project.slug === 'order-recovery-agent') {
+    return (
+      <OrderRecoveryAgentStudio
         description={project.description}
         fullDescription={project.fullDescription}
         onBack={onBack}

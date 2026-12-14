@@ -49,6 +49,7 @@ COPY backend/__init__.py ./backend/__init__.py
 COPY backend/a_maze_ing/ ./backend/a_maze_ing/
 COPY backend/fly_in/ ./backend/fly_in/
 COPY backend/call_me_maybe/ ./backend/call_me_maybe/
+COPY backend/order_recovery_agent/src/recovery/*.py backend/order_recovery_agent/src/recovery/schema.sql ./backend/order_recovery_agent/src/recovery/
 COPY backend/pac_man/ ./backend/pac_man/
 COPY backend/rag/ ./backend/rag/
 COPY backend/trace_ops_agent/ ./backend/trace_ops_agent/

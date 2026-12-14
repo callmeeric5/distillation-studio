@@ -49,3 +49,6 @@ temp/
 **/AGENTS.md
 !AGENTS.md
 !frontend/AGENTS.md
+
+# Local standalone checkout, imported as backend/order_recovery_agent
+/backend/order-recory-agent/

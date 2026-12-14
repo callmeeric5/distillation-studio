@@ -99,7 +99,9 @@ export function GalleryCard({
             {project.category} / {project.language}
           </p>
           <h3 className="mt-2 font-serif text-3xl leading-tight text-[#171715]">
-            {project.title}
+            {project.title.split('_').map((part, index) => (
+              <span key={index}>{index > 0 && <>_<wbr /></>}{part}</span>
+            ))}
           </h3>
         </div>
 

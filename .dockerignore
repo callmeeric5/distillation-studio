@@ -37,3 +37,10 @@ backend/trace_ops_agent/tests
 **/*.log
 tmp
 temp
+
+backend/order-recory-agent
+backend/order_recovery_agent/var
+backend/order_recovery_agent/reports
+backend/order_recovery_agent/output
+backend/order_recovery_agent/**/*.sqlite*
+backend/order_recovery_agent/**/.case-locks

@@ -139,7 +139,7 @@ jobs:
         run: pip install -r api/requirements.txt ./backend/agent_smith pytest
 
       - name: Compile Python modules
-        run: python -m compileall api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent model_services/call_me_maybe
+        run: python -m compileall api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent backend/order_recovery_agent model_services/call_me_maybe
 
       - name: TAP format
         run: cargo fmt --manifest-path backend/tap/Cargo.toml -- --check
@@ -163,6 +163,12 @@ jobs:
 
       - name: A_Maze_Ing tests
         run: pytest backend/a_maze_ing/tests
+
+      - name: Order Recovery Agent tests
+        run: |
+          pytest -c backend/order_recovery_agent/pyproject.toml backend/order_recovery_agent/tests
+          pytest api/projects/order_recovery_agent
+          (cd backend/order_recovery_agent && node --test tests/*.test.cjs)
 
       - name: Trace-Ops-Agent tests
         run: pytest backend/trace_ops_agent/tests

@@ -6,6 +6,7 @@ import flyInCover from '../assets/fly-in-cover.png';
 import pacManCover from '../assets/pac-man-cover.png';
 import pushSwapCover from '../assets/push-swap-cover.png';
 import ragCover from '../assets/rag-cover.png';
+import orderRecoveryCover from '../assets/order-recovery-agent-cover.png';
 import traceOpsCover from '../assets/trace-ops-agent-cover.png';
 import tapCover from '../assets/tap-cover.png';
 import type { Project, ProjectStatus, StatusFilter, TabKey } from '../types/projects';
@@ -147,6 +148,21 @@ export const projects42: Project[] = [
 ];
 
 export const funProjects: Project[] = [
+  {
+    title: 'Order_Recovery_Agent',
+    category: 'Fun project',
+    language: 'LLM / Python / FastAPI',
+    status: 'ready',
+    description:
+      'Rescue a delayed order. Compare delivery options, approve a change, and see how the agent responds when a carrier runs out of slots.',
+    fullDescription:
+      'Rescue a delayed order by choosing a deadline and the delivery methods you accept. The agent checks each package and proposes one option for your approval. Fill the carrier slots before approving to force a new plan, then follow the receipts to see how the agent verifies a timeout without booking twice.',
+    endpoint: '/api/projects/order-recovery-agent/cases',
+    coverImage: orderRecoveryCover,
+    slug: 'order-recovery-agent',
+    routeSlug: 'order_recovery_agent',
+    tags: ['AI Agent', 'Human-in-the-loop', 'Transaction Recovery'],
+  },
   {
     title: 'Trace_Ops_Agent',
     category: 'Fun project',

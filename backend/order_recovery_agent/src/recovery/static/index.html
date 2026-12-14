@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en-GB" data-type="software">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f7f8" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <link rel="icon" href="/static/mark.svg" type="image/svg+xml" />
+    <title>Order Recovery Agent</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script defer src="/static/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to order</a>
+    <header>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg
+            width="32"
+            height="32"
+            viewBox="0 0 32 32"
+            fill="none"
+            aria-hidden="true"
+          >
+            <rect width="32" height="32" rx="9" fill="#087964" />
+            <path
+              d="M7 11 16 6l9 5v10l-9 5-9-5zm0 0 9 5 9-5m-9 5v10M11.5 8.5l9 5v4"
+              stroke="white"
+              stroke-width="1.8"
+              stroke-linejoin="round"
+              stroke-linecap="round"
+            /></svg
+          >Order Recovery <span>Agent</span>
+        </div>
+        <div class="controls">
+          <span class="sandbox"><i></i>Simulation</span
+          ><button id="history">Order history</button
+          ><button class="primary" id="new">+ New case</button>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="wrap" tabindex="-1">
+      <div id="workspace" aria-live="polite"><p>Loading order…</p></div>
+    </main>
+    <dialog id="create">
+      <form id="newform">
+        <div class="between">
+          <h2>New simulation</h2>
+          <button type="button" class="quiet" data-close>Close</button>
+        </div>
+        <label
+          >Customer goal<textarea
+            required
+            name="goal"
+            maxlength="240"
+            rows="3"
+          ></textarea>
+        </label>
+        <p class="muted">
+          The simulation runs March 16–22 in Paris time. Try “I need it before 6
+          PM on Thursday. I prefer office reception.” You can confirm or change
+          the deadline later.
+        </p>
+        <label
+          >Scenario<select name="scenario">
+            <option value="mixed">
+              Split order · Three options and a timeout
+            </option>
+            <option value="missed">
+              Missed delivery · Redirect or collect
+            </option>
+            <option value="capacity">
+              Carrier capacity · Express or redirect
+            </option>
+            <option value="budget">Limited budget · €3 remaining</option>
+            <option value="express">
+              Express delivery · Timeout after commit
+            </option>
+            <option value="timeout">Split order · Pickup timeout</option>
+            <option value="change">Split order · Standard pickup</option>
+            <option value="rollback">
+              Split order · First attempt rolls back
+            </option>
+            <option value="none">No eligible pickup site</option>
+            <option value="simple">Single delayed package · Pickup only</option>
+          </select></label
+        >
+        <label
+          >Decision policy<select name="policy">
+            <option value="agent">Local model</option>
+            <option value="fixed">Fixed workflow</option>
+          </select></label
+        >
+        <button class="primary wide">Start simulation</button>
+      </form>
+    </dialog>
+    <dialog id="recent">
+      <div class="between">
+        <h2>Recent orders on this device</h2>
+        <button class="quiet" data-close>Close</button>
+      </div>
+      <div id="list"></div>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>
