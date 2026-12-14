@@ -43,34 +43,28 @@ RUN pip install --no-cache-dir --upgrade pip \
   && pip install --no-cache-dir /tmp/mazegenerator-2.0.1-py3-none-any.whl \
   && rm /tmp/mazegenerator-2.0.1-py3-none-any.whl
 
-COPY api/ ./api/
-RUN mkdir -p ./backend
-COPY backend/__init__.py ./backend/__init__.py
-COPY backend/a_maze_ing/ ./backend/a_maze_ing/
-COPY backend/fly_in/ ./backend/fly_in/
-COPY backend/call_me_maybe/ ./backend/call_me_maybe/
-COPY backend/order_recovery_agent/__init__.py ./backend/order_recovery_agent/
-COPY backend/order_recovery_agent/src/recovery/*.py \
+# Install the local package before copying frequently edited website code.
+COPY backend/agent_smith/ ./backend/agent_smith/
+RUN pip install --no-cache-dir ./backend/agent_smith \
+  && chown -R app:app /app
+
+# Keep compiled artifacts in independent layers across application releases.
+COPY --link --chmod=755 --from=tap-builder /build/backend/tap/target/release/server ./backend/tap/server
+COPY --link --chmod=755 --from=builder /build/backend/push_swap/push_swap ./backend/push_swap/push_swap
+COPY --link --chmod=755 --from=builder /build/backend/codexion/codexion ./backend/codexion/codexion
+COPY --chown=app:app backend/tap/data/world.json ./backend/tap/data/world.json
+COPY --chown=app:app backend/__init__.py ./backend/__init__.py
+COPY --chown=app:app backend/a_maze_ing/ ./backend/a_maze_ing/
+COPY --chown=app:app backend/fly_in/ ./backend/fly_in/
+COPY --chown=app:app backend/call_me_maybe/ ./backend/call_me_maybe/
+COPY --chown=app:app backend/pac_man/ ./backend/pac_man/
+COPY --chown=app:app backend/rag/ ./backend/rag/
+COPY --chown=app:app backend/trace_ops_agent/ ./backend/trace_ops_agent/
+COPY --chown=app:app backend/order_recovery_agent/__init__.py ./backend/order_recovery_agent/
+COPY --chown=app:app backend/order_recovery_agent/src/recovery/*.py \
      backend/order_recovery_agent/src/recovery/schema.sql \
      ./backend/order_recovery_agent/src/recovery/
-COPY backend/pac_man/ ./backend/pac_man/
-COPY backend/rag/ ./backend/rag/
-COPY backend/trace_ops_agent/ ./backend/trace_ops_agent/
-COPY backend/agent_smith/ ./backend/agent_smith/
-RUN mkdir -p ./backend/tap/data
-COPY --from=tap-builder /build/backend/tap/target/release/server ./backend/tap/server
-COPY backend/tap/data/world.json ./backend/tap/data/world.json
-RUN pip install --no-cache-dir ./backend/agent_smith
-RUN mkdir -p ./backend/push_swap
-COPY --from=builder /build/backend/push_swap/push_swap ./backend/push_swap/push_swap
-RUN mkdir -p ./backend/codexion
-COPY --from=builder /build/backend/codexion/codexion ./backend/codexion/codexion
-
-RUN find ./backend -type d -name __pycache__ -prune -exec rm -rf {} + \
-  && chmod +x ./backend/push_swap/push_swap \
-  && chmod +x ./backend/codexion/codexion \
-  && chmod +x ./backend/tap/server \
-  && chown -R app:app /app
+COPY --chown=app:app api/ ./api/
 
 USER app
 

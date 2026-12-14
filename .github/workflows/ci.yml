@@ -2,19 +2,14 @@ name: CI
 
 on:
   push:
-    paths-ignore:
-      - README.md
-      - AGENTS.md
-      - frontend/AGENTS.md
   pull_request:
-    paths-ignore:
-      - README.md
-      - AGENTS.md
-      - frontend/AGENTS.md
+  schedule:
+    - cron: '17 4 * * 1'
 
+# Serialize main releases. The next comparison covers any superseded pending push.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -23,49 +18,36 @@ jobs:
   changes:
     name: Detect changes
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
-      api: ${{ steps.filter.outputs.api }}
+      projects: ${{ steps.filter.outputs.projects }}
       compose: ${{ steps.filter.outputs.compose }}
-
+      images: ${{ steps.filter.outputs.images }}
+      infra: ${{ steps.filter.outputs.infra }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Filter changed paths
-        id: filter
-        shell: bash
+      - name: Test release planning and deployment commands
         run: |
-          set -euo pipefail
-          base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [[ -z "$base_sha" || "$base_sha" == "0000000000000000000000000000000000000000" ]]; then
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
-            echo "api=true" >> "$GITHUB_OUTPUT"
-            echo "compose=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          python -m unittest discover -s .github/scripts
+          bash -n .github/scripts/deploy.sh
 
-          git diff --name-only "$base_sha" "${{ github.sha }}" > /tmp/changed-files
-
-          if grep -Eq '^(frontend/|\.github/workflows/ci\.yml$)' /tmp/changed-files; then
-            echo "frontend=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "frontend=false" >> "$GITHUB_OUTPUT"
+      - name: Select tests and images
+        id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            BASE_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
           fi
-
-          if grep -Eq '^(api/|backend/|model_services/|pytest\.ini$|\.github/workflows/ci\.yml$)' /tmp/changed-files; then
-            echo "api=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "api=false" >> "$GITHUB_OUTPUT"
-          fi
-
-          if grep -Eq '^(docker-compose\.yml$|docker-compose\.local\.yml$|deploy/|\.github/workflows/ci\.yml$)' /tmp/changed-files; then
-            echo "compose=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "compose=false" >> "$GITHUB_OUTPUT"
-          fi
+          echo "Comparing against ${BASE_SHA:-initial checkout}"
+          python .github/scripts/plan.py | tee -a "$GITHUB_OUTPUT"
 
   frontend:
     name: Frontend checks
@@ -120,7 +102,7 @@ jobs:
     name: API and backend checks
     runs-on: ubuntu-latest
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: needs.changes.outputs.projects != '[]'
     env:
       PYTHONPATH: ${{ github.workspace }}
 
@@ -136,48 +118,128 @@ jobs:
           cache-dependency-path: api/requirements.txt
 
       - name: Install dependencies
-        run: pip install -r api/requirements.txt ./backend/agent_smith pytest
+        run: pip install -r api/requirements.txt ./backend/agent_smith backend/pac_man/lib/*.whl pytest
 
       - name: Compile Python modules
-        run: python -m compileall api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent backend/order_recovery_agent model_services/call_me_maybe
+        run: |
+          python -m compileall -q api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent backend/order_recovery_agent model_services/call_me_maybe
+          python -c "import api.main"
 
       - name: TAP format
+        if: contains(fromJSON(needs.changes.outputs.projects), 'tap')
         run: cargo fmt --manifest-path backend/tap/Cargo.toml -- --check
 
       - name: TAP lint
+        if: contains(fromJSON(needs.changes.outputs.projects), 'tap')
         run: cargo clippy --manifest-path backend/tap/Cargo.toml --locked --no-default-features --lib --bin server --bin cli -- -D warnings
 
       - name: TAP tests and release server
+        if: contains(fromJSON(needs.changes.outputs.projects), 'tap')
         run: |
           cargo test --manifest-path backend/tap/Cargo.toml --locked --no-default-features
           cargo build --manifest-path backend/tap/Cargo.toml --locked --release --no-default-features --bin server
 
       - name: TAP API tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'tap')
         run: pytest api/projects/tap
 
       - name: Agent Smith tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'agent_smith')
         run: pytest backend/agent_smith/tests api/projects/agent_smith
 
       - name: Codexion build
+        if: contains(fromJSON(needs.changes.outputs.projects), 'codexion')
         run: make -C backend/codexion
 
       - name: A_Maze_Ing tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'a_maze_ing')
         run: pytest backend/a_maze_ing/tests
 
       - name: Order Recovery Agent tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'order_recovery_agent')
         run: |
           pytest -c backend/order_recovery_agent/pyproject.toml backend/order_recovery_agent/tests
           pytest api/projects/order_recovery_agent
           (cd backend/order_recovery_agent && node --test tests/*.test.cjs)
 
       - name: Trace-Ops-Agent tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'trace_ops_agent')
         run: pytest backend/trace_ops_agent/tests
 
       - name: Call_Me_Maybe tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'call_me_maybe')
         run: pytest backend/call_me_maybe/tests api/projects/call_me_maybe
 
       - name: RAG tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'rag')
         run: pytest backend/rag/tests api/projects/rag model_services/call_me_maybe
 
       - name: Codexion API tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'codexion')
         run: pytest api/projects/codexion
+
+      - name: Pac-Man tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'pac_man')
+        run: pytest backend/pac_man/tests
+
+      - name: Fly-in tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'fly_in')
+        run: |
+          (cd backend/fly_in && pytest tests)
+          pytest api/projects/fly_in
+
+      - name: Push Swap build
+        if: contains(fromJSON(needs.changes.outputs.projects), 'push_swap')
+        run: make -C backend/push_swap
+
+  build:
+    name: Build ${{ matrix.service }}
+    needs: changes
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.images != '[]'
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.images) }}
+    runs-on: ${{ matrix.service == 'frontend' && 'ubuntu-latest' || 'ubuntu-24.04-arm' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.service == 'api' && '.' || matrix.service == 'frontend' && './frontend' || './model_services/call_me_maybe' }}
+          file: ${{ matrix.service == 'api' && './api/Dockerfile' || matrix.service == 'frontend' && './frontend/Dockerfile' || './model_services/call_me_maybe/Dockerfile' }}
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/callmeeric5/distillation-studio-${{ matrix.service }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.service }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.service }}
+
+  deploy:
+    needs: [changes, frontend, api, compose, build]
+    if: |
+      !cancelled() && !failure() &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.changes.result == 'success' &&
+      (needs.changes.outputs.images != '[]' || needs.changes.outputs.infra == 'true') &&
+      (needs.changes.outputs.frontend == 'false' || needs.frontend.result == 'success') &&
+      (needs.changes.outputs.projects == '[]' || needs.api.result == 'success') &&
+      (needs.changes.outputs.compose == 'false' || needs.compose.result == 'success') &&
+      (needs.changes.outputs.images == '[]' || needs.build.result == 'success')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/cd.yml
+    with:
+      services: ${{ join(fromJSON(needs.changes.outputs.images), ' ') }}
+      infra: ${{ needs.changes.outputs.infra == 'true' }}
+    secrets:
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}

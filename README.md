@@ -50,7 +50,32 @@ publishes HTTPS only on `127.0.0.1:8446`; the router must send
 `distillation.studio` and `www.distillation.studio` to that upstream. Port `80`
 remains published for the HTTP-to-HTTPS redirect.
 
-GitHub Actions deploys only for application, Docker, Compose, or deployment file changes. The CD workflow detects which image inputs changed and builds only those ARM64 images: `API_IMAGE_TAG` for the shared FastAPI container, `FRONTEND_IMAGE_TAG` for the Nginx/Vite container, and `CALL_ME_MAYBE_MODEL_IMAGE_TAG` for the shared model container. Unchanged image tags are preserved in the server `.env`, then deployment runs `docker compose pull` and `docker compose up -d --remove-orphans`. The model container stores Hugging Face weights in the `call-me-maybe-hf-cache` Docker volume, so the first deploy can take longer while `Qwen/Qwen3-0.6B` downloads. RAG uses `RAG_MODEL_URL` to call the same container and does not load a second model in the API image.
+### Release workflow
+
+GitHub Actions runs tests and builds changed ARM64 images in parallel. On
+`main` the CI workflow calls the reusable CD workflow only after all selected
+checks and image builds succeed for the same commit. Production tracks commit
+tags in the server's `.env`. The workflow promotes the `latest` tags after
+the health check. API and model builds use native ARM64 runners. The Vite
+build runs on the host architecture and copies static files into ARM64 Nginx.
+
+- The planner compares `main` against its last successful push workflow, so
+  failed and superseded releases are included in the next diff. Pull requests
+  use their base commit. Weekly regression checks never deploy.
+- Changes to a single backend or API adapter select the matching tests plus
+  the API import check. Shared API code, dependencies and unknown backend
+  projects select all backend suites. Workflow changes run all checks.
+  Add new project tests in `.github/workflows/ci.yml` and update
+  `.github/scripts/plan.py` when adding a project or a shared dependency.
+- Ordinary releases pull and start only the changed services with
+  `docker compose up -d --no-deps`. An API-only update reloads the Nginx
+  configuration to resolve the upstream again. Production Compose and
+  infrastructure changes reconcile the full stack.
+- Run `python3 -m unittest discover -s .github/scripts` to test selection
+  and deployment commands with a fake Docker client.
+
+The model container stores Hugging Face weights in the `call-me-maybe-hf-cache`
+Docker volume. RAG and Order Recovery use the same service.
 
 `TRACEOPS_POSTGRES_PASSWORD` can be added to the deployment `.env` later if you want to replace the Compose default password. Provider API keys for Trace-Ops-Agent are never stored; they are used only for the current request.
 

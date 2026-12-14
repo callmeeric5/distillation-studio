@@ -44,3 +44,7 @@ backend/order_recovery_agent/reports
 backend/order_recovery_agent/output
 backend/order_recovery_agent/**/*.sqlite*
 backend/order_recovery_agent/**/.case-locks
+
+# Runtime code never imports the test suites.
+api/projects/*/test_*.py
+backend/*/tests
