@@ -8,8 +8,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-COPY . .
-RUN npm run build
+# Fingerprint source files without exporting another copy of the artwork to GHA.
+# A proxy-only edit should not invalidate the Vite build.
+COPY --exclude=src --exclude=nginx --exclude=Dockerfile . .
+RUN --mount=type=bind,source=src,target=/app/src npm run build
 
 FROM nginx:alpine AS runtime
 
