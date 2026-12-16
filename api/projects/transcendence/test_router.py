@@ -84,11 +84,12 @@ async def test_scan_export_isolation_and_expiry(store):
 
 @pytest.mark.anyio
 async def test_letter_tracking_and_notifications(store, monkeypatch):
-    async def chat(self, messages):
-        assert "Camille" not in str(messages)
-        return "Je souhaite limiter mon empreinte numérique. Je vous demande de fermer ce compte."
+    async def complete(self, prompt, candidates):
+        assert "Camille" not in prompt + str(candidates)
+        assert all("mon compte" in phrase for phrase in candidates)
+        return candidates[-1]
 
-    monkeypatch.setattr(service.Qwen, "chat", chat)
+    monkeypatch.setattr(service.Qwen, "complete", complete)
     async with browser() as client:
         demo = (await client.post("scan", json={"scenario": "private"})).json()
         assert {o["status"] for o in demo["organisations"]} == {
@@ -103,10 +104,10 @@ async def test_letter_tracking_and_notifications(store, monkeypatch):
         assert draft["generated_by"] == "llm"
         assert "article 17" in draft["body"]
 
-        async def offline(self, messages):
+        async def offline(self, prompt, candidates):
             raise service.LLMError("offline")
 
-        monkeypatch.setattr(service.Qwen, "chat", offline)
+        monkeypatch.setattr(service.Qwen, "complete", offline)
         assert (await client.post(path + "draft")).json()["generated_by"] == "template"
         for action in ["request", "request", "erased", "erased"]:
             data = (await client.post(path + action)).json()

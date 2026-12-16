@@ -136,8 +136,9 @@ Open `/projects/42projects/transcendence` and choose a fictional mailbox. The
 demo scans synthetic headers, groups domains, estimates risk, and tracks
 simulated erasure requests. No Google account, OAuth credentials or mail
 service are used. Deletion links open real external sites. Letters are
-generated in French using the shared Qwen service and checked against the
-project rules. A labelled template is used when generation fails validation
+generated in French. The shared Qwen service uses prefix-constrained
+decoding to compose the request from approved first-person phrases. The
+backend validates the result and supplies the legal text. A labelled template is used when generation fails validation
 or the model is unavailable. Draft text stays in the current page.
 
 The API uses `TRANSCENDENCE_DATABASE_URL` on the existing PostgreSQL server.

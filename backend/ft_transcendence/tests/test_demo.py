@@ -28,12 +28,13 @@ def test_synthetic_scenarios_use_real_mail_grouping():
     [
         "Je demande l'effacement en application de l'article 999 du RGPD.",
         "J’aimerais que je puisse me connecter au service PayPal pour réduire mes actions numériques.",
+        "Je vous prie de bien souhaiter fermer votre compte PayPal pour réduirez votre empreinte numérique.",
         "Je souhaite conserver mes données et ne pas fermer mon compte.",
     ],
 )
 def test_invalid_model_paragraph_is_replaced(paragraph):
     class Invalid:
-        async def chat(self, messages):
+        async def complete(self, prompt, candidates):
             return paragraph
 
     req = letter_request(

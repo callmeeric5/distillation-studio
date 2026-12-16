@@ -28,21 +28,22 @@ generation_slot = asyncio.Semaphore(1)
 
 
 class Qwen:
-    async def chat(self, messages: list[dict[str, str]]) -> str:
-        prompt = "\n\n".join(message["content"] for message in messages)
+    async def complete(self, prompt: str, candidates: list[str]) -> str:
+        # The shared endpoint performs prefix-constrained token decoding for
+        # any candidate strings, including complete French sentences.
         try:
             async with httpx.AsyncClient(timeout=40) as client:
                 response = await client.post(
-                    f"{MODEL_URL}/generate",
-                    json={"prompt": prompt, "max_new_tokens": 110},
+                    f"{MODEL_URL}/select-function",
+                    json={"prompt": prompt, "function_names": candidates},
                 )
                 response.raise_for_status()
                 result = response.json()
         except (httpx.HTTPError, ValueError) as error:
             raise LLMError("Model unavailable") from error
-        if not isinstance(result, dict) or not isinstance(result.get("text"), str):
+        if not isinstance(result, dict) or not isinstance(result.get("name"), str):
             raise LLMError("Invalid response")
-        return result["text"]
+        return result["name"]
 
 
 async def draft(org: Organisations) -> Letter:
@@ -51,7 +52,7 @@ async def draft(org: Organisations) -> Letter:
     if generation_slot.locked():
         return LetterGenerator(None).template(req, ["Model busy"])
     async with generation_slot:
-        return await LetterGenerator(Qwen()).generate(req, attempts=1)
+        return await LetterGenerator(Qwen()).generate(req)
 
 
 async def active_demo(

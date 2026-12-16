@@ -119,5 +119,9 @@ def letter_request(org: Organisations) -> LetterRequest:
         service_name=org.site,
         contact_url=deletion_url(org.domain),
         oppose_marketing=org.marketing,
-        extra_context="réduire mon empreinte numérique",
+        extra_context=(
+            "mettre fin aux communications commerciales et réduire mon empreinte numérique"
+            if org.marketing
+            else "réduire mon empreinte numérique"
+        ),
     )

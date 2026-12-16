@@ -106,7 +106,7 @@ export function Detail({
             <div className="tr-box grid gap-4">
               <div className="tr-tools justify-between">
                 <strong>
-                  {letter.generated_by === 'llm' ? 'Drafted with Qwen' : 'Template fallback'}
+                  {letter.generated_by === 'llm' ? 'Qwen · constrained wording' : 'Template fallback'}
                 </strong>
                 <button className="tr-btn compact" onClick={copyLetter}>
                   {copy}

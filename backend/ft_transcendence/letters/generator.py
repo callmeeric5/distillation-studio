@@ -11,14 +11,30 @@ class LLMError(Exception):
 
 
 class TextGenerator(Protocol):
-    async def chat(self, messages: list[dict[str, str]]) -> str: ...
+    async def complete(self, prompt: str, candidates: list[str]) -> str: ...
 
 
-# One rewrite task fits the shared CPU model. Legal references stay in the template.
-SYSTEM = """Reformule poliment la demande suivante en français, à la première personne.
-Garde les mots « fermer mon compte » et le motif donné. Réponds uniquement par une phrase complète, sans salutation, signature, date ni référence juridique.
-Exemple de demande : Je veux fermer mon compte pour protéger ma vie privée.
-Réponse : Je vous prie de bien vouloir fermer mon compte afin de protéger ma vie privée."""
+def phrasings(req: LetterRequest) -> list[str]:
+    """Constrain the small model to first-person, fact-preserving French."""
+    openings = (
+        "Je vous prie de bien vouloir",
+        "Je vous demande de",
+        "Je souhaite",
+    )
+    actions = ("fermer mon compte", "clôturer mon compte")
+    reasons = [
+        "réduire mon empreinte numérique",
+        "limiter la diffusion de mes données personnelles",
+    ]
+    if req.oppose_marketing:
+        reasons.append("ne plus recevoir de communications commerciales")
+    return [
+        f"{opening} {action} {connector} {reason}."
+        for opening in openings
+        for action in actions
+        for connector in ("afin de", "pour")
+        for reason in reasons
+    ]
 
 
 FORBIDDEN_RE = re.compile(
@@ -64,8 +80,8 @@ def build_subject(req: LetterRequest) -> str:
 
 def build_user_prompt(req: LetterRequest) -> str:
     return (
-        f"Demande : Je souhaite fermer mon compte {req.service_name} "
-        f"pour {req.extra_context}.\nRéponse :"
+        f"Lettre à {req.service_name}. Motif de la demande : {req.extra_context}.\n"
+        "Formulez poliment une demande de fermeture de compte à la première personne.\n"
     )
 
 
@@ -117,37 +133,12 @@ def validate_letter(text: str, req: LetterRequest, ref_keys: list[str]) -> list[
     return problems
 
 
-SOFT_FIXES = [
-    (re.compile(r"\s*\b(r[ée]cente?s?)\b", re.IGNORECASE), ""),
-    (re.compile(r"\s*\b(r[ée]cemment)\b", re.IGNORECASE), ""),
-    (re.compile(r"\bun\s+(leak|hack)\b", re.IGNORECASE), "une fuite"),
-    (re.compile(r"\b(leak|hack)s?\b", re.IGNORECASE), "fuite"),
-]
-
-
-def clean(text: str) -> str:
-    return " ".join(text.replace("\n", " ").split()).strip().strip('"«» ')
-
-
-def soften(text: str) -> str:
-    for pattern, repl in SOFT_FIXES:
-        text = pattern.sub(repl, text)
-    text = re.sub(r"\s+([,.;:])", r"\1", text)
-    return " ".join(text.split())
-
-
 class LetterGenerator:
     def __init__(self, llm: TextGenerator | None) -> None:
         self.llm = llm
 
     def _keys(self, req: LetterRequest) -> list[str]:
         return select_refs(effective_grounds(req), req.data_public)
-
-    def _messages(self, req: LetterRequest) -> list[dict[str, str]]:
-        return [
-            {"role": "system", "content": SYSTEM},
-            {"role": "user", "content": build_user_prompt(req)},
-        ]
 
     def _letter(
         self,
@@ -174,27 +165,17 @@ class LetterGenerator:
     def template(self, req: LetterRequest, warnings: list[str] | None = None) -> Letter:
         return self._letter(req, None, "template", warnings)
 
-    async def generate(self, req: LetterRequest, attempts: int = 2) -> Letter:
+    async def generate(self, req: LetterRequest) -> Letter:
         if self.llm is None or not (req.extra_context or "").strip():
             return self.template(req)
-        problems: list[str] = []
-        messages = self._messages(req)
-        for _ in range(attempts):
-            try:
-                raw = clean(await self.llm.chat(messages))
-            except LLMError as e:
-                problems = [str(e)]
-                break
-            text = soften(raw)
-            if not (problems := validate_context(text, req)):
-                return self._letter(req, text, "llm")
-            messages = self._messages(req) + [
-                {"role": "assistant", "content": raw},
-                {
-                    "role": "user",
-                    "content": "Ce paragraphe est refusé : "
-                    + " ; ".join(problems)
-                    + ". Réécris-le en respectant toutes les règles.",
-                },
-            ]
-        return self.template(req, problems)
+        candidates = phrasings(req)
+        try:
+            text = await self.llm.complete(build_user_prompt(req), candidates)
+        except LLMError as error:
+            return self.template(req, [str(error)])
+        problems = validate_context(text, req)
+        if text not in candidates:
+            problems.append("Unexpected wording")
+        if problems:
+            return self.template(req, problems)
+        return self._letter(req, text, "llm")
