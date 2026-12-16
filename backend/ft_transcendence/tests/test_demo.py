@@ -1,6 +1,8 @@
 import asyncio
 from datetime import datetime, timezone
 
+import pytest
+
 from backend.ft_transcendence.demo import deletion_url, inbox, letter_request
 from backend.ft_transcendence.letters import LetterGenerator
 from backend.ft_transcendence.models import Organisations
@@ -21,15 +23,23 @@ def test_synthetic_scenarios_use_real_mail_grouping():
     assert safe_cell("=formula") == "'=formula"
 
 
-def test_invalid_model_paragraph_is_replaced():
+@pytest.mark.parametrize(
+    "paragraph",
+    [
+        "Je demande l'effacement en application de l'article 999 du RGPD.",
+        "J’aimerais que je puisse me connecter au service PayPal pour réduire mes actions numériques.",
+        "Je souhaite conserver mes données et ne pas fermer mon compte.",
+    ],
+)
+def test_invalid_model_paragraph_is_replaced(paragraph):
     class Invalid:
         async def chat(self, messages):
-            return "Je demande l'effacement en application de l'article 999 du RGPD."
+            return paragraph
 
     req = letter_request(
         Organisations(domain="github.com", site="GitHub", marketing=False)
     )
     result = asyncio.run(LetterGenerator(Invalid()).generate(req))
     assert result.generated_by == "template"
-    assert result.warnings and "999" not in result.body
+    assert result.warnings and paragraph not in result.body
     assert req.account_email in result.body
