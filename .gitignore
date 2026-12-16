@@ -52,3 +52,6 @@ temp/
 
 # Local standalone checkout, imported as backend/order_recovery_agent
 /backend/order-recory-agent/
+
+# Standalone checkout, imported as backend/ft_transcendence
+/backend/transcendence/

@@ -1,3 +1,4 @@
+import { TranscendenceStudio } from '../TranscendenceStudio';
 import { AMazeIngStudio } from '../AMazeIngStudio';
 import { AgentSmithStudio } from '../AgentSmithStudio';
 import { CallMeMaybeStudio } from '../CallMeMaybeStudio';
@@ -25,6 +26,10 @@ export function ProjectPage({
   runState: RunState;
 }) {
   const isRunnable = Boolean(project.endpoint);
+
+  if (project.slug === 'transcendence') {
+    return <TranscendenceStudio project={project} onBack={onBack} />;
+  }
 
   if (project.slug === 'push-swap') {
     return (

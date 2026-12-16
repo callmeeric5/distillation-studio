@@ -11,6 +11,7 @@ mcp>=1.12,<2
 numpy
 python-dotenv>=1.0,<2
 sqlalchemy
+tldextract>=5.3,<6
 tqdm
 tzdata
 uvicorn[standard]

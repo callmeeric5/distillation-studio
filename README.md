@@ -129,3 +129,31 @@ PYTHONPATH=. pytest -c backend/order_recovery_agent/pyproject.toml backend/order
 PYTHONPATH=. pytest api/projects/order_recovery_agent
 (cd backend/order_recovery_agent && node --test tests/*.test.cjs)
 ```
+
+### Transcendence
+
+Open `/projects/42projects/transcendence` and choose a fictional mailbox. The
+demo scans synthetic headers, groups domains, estimates risk, and tracks
+simulated erasure requests. No Google account, OAuth credentials or mail
+service are used. Deletion links open real external sites. Letters are
+generated in French using the shared Qwen service and checked against the
+project rules. A labelled template is used when generation fails validation
+or the model is unavailable. Draft text stays in the current page.
+
+The API uses `TRANSCENDENCE_DATABASE_URL` on the existing PostgreSQL server.
+It creates the dedicated database on existing volumes and initialises its
+tables. A project-scoped HttpOnly cookie identifies each demo. Replacing or
+resetting the inbox deletes its records. Sessions expire after 24 hours and
+a sweep removes expired records every minute.
+
+The backend and Orbit layout are adapted from the 42 team project
+[Transcendence](https://github.com/imyassmine/transcendence) at `9053da3`.
+See [the team licence](backend/ft_transcendence/LICENSE) and
+[the JustDeleteMe licence](backend/ft_transcendence/links/JDM_LICENSE) for the
+bundled subset of deletion links covering the demo domains. The standalone
+checkout under `backend/transcendence` is optional and excluded from builds.
+
+Run `PYTHONPATH=. pytest backend/ft_transcendence/tests api/projects/transcendence`.
+For database tests set `TRANSCENDENCE_TEST_URL` to an isolated asyncpg
+SQLAlchemy URL ending in a database name with the suffix `_test`. The tests
+drop the project's tables in that database after each case.

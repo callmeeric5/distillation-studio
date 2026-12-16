@@ -64,6 +64,7 @@ COPY --chown=app:app backend/order_recovery_agent/__init__.py ./backend/order_re
 COPY --chown=app:app backend/order_recovery_agent/src/recovery/*.py \
      backend/order_recovery_agent/src/recovery/schema.sql \
      ./backend/order_recovery_agent/src/recovery/
+COPY --chown=app:app backend/ft_transcendence/ ./backend/ft_transcendence/
 COPY --chown=app:app api/ ./api/
 
 USER app

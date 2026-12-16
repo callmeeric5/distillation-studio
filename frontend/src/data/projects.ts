@@ -1,3 +1,4 @@
+import transcendenceCover from '../assets/transcendence-cover.png';
 import mazeCover from '../assets/a-maze-ing-cover.png';
 import agentSmithCover from '../assets/agent-smith-cover.png';
 import callMeMaybeCover from '../assets/call-me-maybe-cover.png';
@@ -18,6 +19,20 @@ export const tabs: Array<{ key: TabKey; label: string }> = [
 ];
 
 export const projects42: Project[] = [
+  {
+    title: 'Transcendence',
+    category: '42 project',
+    language: 'Python / FastAPI / PostgreSQL',
+    status: 'ready',
+    description:
+      'Scan a simulated inbox, map your digital footprint and draft a GDPR erasure request with Qwen.',
+    fullDescription:
+      'Explore a team project from 42 Paris. Start with one of three fictional inboxes. The Python scanner groups email headers by domain and estimates risk from account activity, data types and deletion difficulty. Explore the results in Orbit, then use Qwen to draft a French erasure letter and track a simulated response. No email account is connected and no messages are sent.',
+    coverImage: transcendenceCover,
+    slug: 'transcendence',
+    routeSlug: 'transcendence',
+    tags: ['Digital privacy', 'GDPR', 'Qwen'],
+  },
   {
     title: 'The_Answer_Protocol',
     category: '42 project',

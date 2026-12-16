@@ -56,6 +56,10 @@ jobs:
           ssh "$TARGET" "cd '$DEPLOY_DIR' && bash -s -- '$GITHUB_SHA' '$INFRA' $SERVICES" < .github/scripts/deploy.sh
           curl --retry 8 --retry-all-errors --retry-delay 2 -fsS --max-time 10 https://distillation.studio/api/projects/pacman/health
 
+      - name: Check Transcendence storage
+        if: contains(inputs.services, 'api')
+        run: curl --retry 8 --retry-all-errors --retry-delay 2 -fsS --max-time 10 https://distillation.studio/api/projects/transcendence/health
+
       - name: Promote verified images
         if: inputs.services != ''
         env:

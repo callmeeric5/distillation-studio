@@ -11,6 +11,7 @@ PROJECTS = {
     "call_me_maybe",
     "codexion",
     "fly_in",
+    "transcendence",
     "order_recovery_agent",
     "pac_man",
     "push_swap",
@@ -41,7 +42,7 @@ def plan(paths, full=False):
             frontend = True
             images.add("frontend")
         elif parts[0] == "model_services":
-            projects.update({"rag", "call_me_maybe", "order_recovery_agent"})
+            projects.update({"rag", "call_me_maybe", "order_recovery_agent", "transcendence"})
             if path.startswith("model_services/call_me_maybe/"):
                 if not parts[-1].startswith("test_") and "tests" not in parts:
                     images.add(MODEL)
@@ -50,7 +51,7 @@ def plan(paths, full=False):
         elif parts[0] in {"api", "backend"} or path == ".dockerignore":
             project = ""
             if len(parts) >= 3 and parts[0] == "backend":
-                project = parts[1]
+                project = "transcendence" if parts[1] == "ft_transcendence" else parts[1]
             elif len(parts) >= 4 and parts[:2] == ("api", "projects"):
                 project = "pac_man" if parts[2] == "pacman" else parts[2]
             if project in PROJECTS:

@@ -122,7 +122,7 @@ jobs:
 
       - name: Compile Python modules
         run: |
-          python -m compileall -q api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent backend/order_recovery_agent model_services/call_me_maybe
+          python -m compileall -q api backend/agent_smith/agent_smith backend/a_maze_ing backend/call_me_maybe backend/rag backend/trace_ops_agent backend/order_recovery_agent backend/ft_transcendence model_services/call_me_maybe
           python -c "import api.main"
 
       - name: TAP format
@@ -154,6 +154,18 @@ jobs:
       - name: A_Maze_Ing tests
         if: contains(fromJSON(needs.changes.outputs.projects), 'a_maze_ing')
         run: pytest backend/a_maze_ing/tests
+
+      - name: Transcendence tests
+        if: contains(fromJSON(needs.changes.outputs.projects), 'transcendence')
+        env:
+          TRANSCENDENCE_TEST_URL: postgresql+asyncpg://postgres:demo@127.0.0.1:5432/transcendence_test
+        run: |
+          docker run -d --name demo-db -e POSTGRES_PASSWORD=demo -e POSTGRES_DB=transcendence_test -p 127.0.0.1:5432:5432 postgres:16-alpine
+          for i in {1..30}; do
+            docker exec demo-db pg_isready -h 127.0.0.1 -U postgres && break
+            sleep 1
+          done
+          pytest backend/ft_transcendence/tests api/projects/transcendence
 
       - name: Order Recovery Agent tests
         if: contains(fromJSON(needs.changes.outputs.projects), 'order_recovery_agent')

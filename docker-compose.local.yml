@@ -73,6 +73,7 @@ services:
       RAG_MODEL_URL: http://call-me-maybe-model:8001
       DATABASE_URL: postgresql+asyncpg://traceops:traceops@postgres:5432/traceops
       PACMAN_DATABASE_URL: postgresql+asyncpg://traceops:traceops@postgres:5432/pacman
+      TRANSCENDENCE_DATABASE_URL: postgresql+asyncpg://traceops:traceops@postgres:5432/transcendence
     expose:
       - "8000"
     networks:

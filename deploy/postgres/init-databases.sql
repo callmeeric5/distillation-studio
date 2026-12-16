@@ -1,1 +1,2 @@
 CREATE DATABASE pacman;
+CREATE DATABASE transcendence;

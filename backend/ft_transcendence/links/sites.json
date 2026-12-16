@@ -1,0 +1,266 @@
+[
+  {
+    "name": "Adobe",
+    "domains": [
+      "adobe.com"
+    ],
+    "url": "https://account.adobe.com/privacy/delete-account",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Airbnb",
+    "domains": [
+      "airbnb.com"
+    ],
+    "url": "https://www.airbnb.com/privacy/manage-your-data",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Amazon / Audible",
+    "domains": [
+      "amazon.com"
+    ],
+    "url": "https://www.amazon.com/privacy/data-deletion",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Apple Account / iTunes",
+    "domains": [
+      "apple.com"
+    ],
+    "url": "https://support.apple.com/en-us/HT208504",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Bitwarden",
+    "domains": [
+      "bitwarden.com"
+    ],
+    "url": "https://bitwarden.com/help/article/delete-your-account",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Booking",
+    "domains": [
+      "booking.com"
+    ],
+    "url": "https://secure.booking.com/login.en-us.html?tmpl=profile/delete_account",
+    "difficulty": "hard"
+  },
+  {
+    "name": "Canva",
+    "domains": [
+      "canva.com"
+    ],
+    "url": "https://www.canva.com/settings/login-and-security",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Coinbase",
+    "domains": [
+      "coinbase.com"
+    ],
+    "url": "https://www.coinbase.com/settings/privacy-rights",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Discord",
+    "domains": [
+      "discord.com"
+    ],
+    "url": "https://support.discord.com/hc/articles/212500837",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Dropbox",
+    "domains": [
+      "dropbox.com"
+    ],
+    "url": "https://www.dropbox.com/account/delete",
+    "difficulty": "easy"
+  },
+  {
+    "name": "eBay",
+    "domains": [
+      "ebay.com"
+    ],
+    "url": "https://accountsettings.ebay.com/uas",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Etsy",
+    "domains": [
+      "etsy.com"
+    ],
+    "url": "https://www.etsy.com/your/account/privacy",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Facebook",
+    "domains": [
+      "facebook.com"
+    ],
+    "url": "https://www.facebook.com/help/delete_account?rdrhc",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Figma",
+    "domains": [
+      "figma.com"
+    ],
+    "url": "https://www.figma.com/",
+    "difficulty": "easy"
+  },
+  {
+    "name": "GitHub",
+    "domains": [
+      "github.com"
+    ],
+    "url": "https://github.com/settings/admin#:~:text=Delete%20account",
+    "difficulty": "easy"
+  },
+  {
+    "name": "GitLab",
+    "domains": [
+      "gitlab.com"
+    ],
+    "url": "https://gitlab.com/-/profile/account",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Instagram",
+    "domains": [
+      "instagram.com"
+    ],
+    "url": "https://accountscenter.instagram.com/personal_info/account_ownership_and_control/deletion_and_deactivation",
+    "difficulty": "easy"
+  },
+  {
+    "name": "LinkedIn",
+    "domains": [
+      "linkedin.com"
+    ],
+    "url": "https://www.linkedin.com/help/linkedin/answer/63",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Medium",
+    "domains": [
+      "medium.com"
+    ],
+    "url": "https://medium.com/me/settings",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Netflix",
+    "domains": [
+      "netflix.com"
+    ],
+    "url": "https://www.netflix.com/account/security",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Notion",
+    "domains": [
+      "notion.so"
+    ],
+    "url": "https://www.notion.so",
+    "difficulty": "easy"
+  },
+  {
+    "name": "New York Times",
+    "domains": [
+      "nytimes.com"
+    ],
+    "url": "https://www.nytimes.com/data-subject-request",
+    "difficulty": "hard"
+  },
+  {
+    "name": "PayPal",
+    "domains": [
+      "paypal.com"
+    ],
+    "url": "https://www.paypal.com/myaccount/privacy/data/deletion",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Pinterest",
+    "domains": [
+      "pinterest.com"
+    ],
+    "url": "https://pinterest.com/settings/account-settings/",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Reddit",
+    "domains": [
+      "reddit.com"
+    ],
+    "url": "https://www.reddit.com/prefs/delete/",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Revolut",
+    "domains": [
+      "revolut.com"
+    ],
+    "url": "https://help.revolut.com/en-US/help/profile-and-plan/closing-account/",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Slack",
+    "domains": [
+      "slack.com"
+    ],
+    "url": "https://my.slack.com/account/settings",
+    "difficulty": "hard"
+  },
+  {
+    "name": "Spotify",
+    "domains": [
+      "spotify.com"
+    ],
+    "url": "https://support.spotify.com/close-account",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Steam",
+    "domains": [
+      "steamcommunity.com"
+    ],
+    "url": "https://help.steampowered.com/en/wizard/HelpDeleteAccount",
+    "difficulty": "hard"
+  },
+  {
+    "name": "TikTok",
+    "domains": [
+      "tiktok.com"
+    ],
+    "url": "https://www.tiktok.com",
+    "difficulty": "medium"
+  },
+  {
+    "name": "Twitch",
+    "domains": [
+      "twitch.tv"
+    ],
+    "url": "https://www.twitch.tv/user/delete-account",
+    "difficulty": "easy"
+  },
+  {
+    "name": "Uber",
+    "domains": [
+      "uber.com"
+    ],
+    "url": "https://myprivacy.uber.com/privacy/deleteyouraccount",
+    "difficulty": "impossible"
+  },
+  {
+    "name": "Zoom",
+    "domains": [
+      "zoom.us"
+    ],
+    "url": "https://zoom.us/account",
+    "difficulty": "easy"
+  }
+]

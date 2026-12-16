@@ -48,3 +48,6 @@ backend/order_recovery_agent/**/.case-locks
 # Runtime code never imports the test suites.
 api/projects/*/test_*.py
 backend/*/tests
+
+# Standalone checkout, imported as backend/ft_transcendence
+/backend/transcendence/

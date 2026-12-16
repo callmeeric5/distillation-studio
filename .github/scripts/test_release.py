@@ -19,6 +19,11 @@ class Planning(unittest.TestCase):
                 self.assertEqual(result["projects"], [name])
                 self.assertFalse(result["frontend"] or result["compose"])
 
+    def test_transcendence_checkout(self):
+        result = plan(["backend/ft_transcendence/demo.py"])
+        self.assertEqual(result["images"], ["api"])
+        self.assertEqual(result["projects"], ["transcendence"])
+
     def test_combined(self):
         result = plan(
             ["api/projects/order_recovery_agent/router.py", "frontend/src/App.tsx"]
@@ -61,7 +66,7 @@ class Planning(unittest.TestCase):
         result = plan(["model_services/call_me_maybe/app/main.py"])
         self.assertEqual(result["images"], [MODEL])
         self.assertEqual(
-            result["projects"], ["call_me_maybe", "order_recovery_agent", "rag"]
+            result["projects"], ["call_me_maybe", "order_recovery_agent", "rag", "transcendence"]
         )
 
     def test_frontend_and_infrastructure(self):
