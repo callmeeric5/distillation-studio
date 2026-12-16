@@ -19,7 +19,7 @@ PROJECTS = {
     "tap",
     "trace_ops_agent",
 }
-MODEL = "call-me-maybe-model"
+MODEL = "qwen3-0.6b"
 
 
 def plan(paths, full=False):

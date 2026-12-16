@@ -37,7 +37,7 @@ Production uses three application containers plus a private database:
 
 - `api`: FastAPI on the internal Compose network, port `8000`.
 - `frontend`: Nginx serving the Vite build and proxying `/api/` to `api:8000`.
-- `call-me-maybe-model`: private shared Qwen/Qwen3-0.6B model service for Call_Me_Maybe and RAG, port `8001` on the internal Compose network.
+- `qwen3-0.6b` runs `Qwen/Qwen3-0.6B` for Call_Me_Maybe, RAG, Order Recovery Agent and Transcendence on internal port `8001`. The service retains the `call-me-maybe-model` network alias and existing Hugging Face cache volume.
 - `postgres`: private PostgreSQL service with a `traceops` database for website project data.
 
 The Oracle server deploy directory is `/home/ubuntu/distillation-studio`. Cloudflare Origin Certificate files should be placed at:

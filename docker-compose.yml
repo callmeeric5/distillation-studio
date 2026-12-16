@@ -61,13 +61,13 @@ services:
         condition: service_completed_successfully
       postgres:
         condition: service_started
-      call-me-maybe-model:
+      qwen3-0.6b:
         condition: service_started
     environment:
       DOCKER_HOST: tcp://agent-smith-docker:2375
       SANDBOX_IMAGE: python:3.12-slim
-      CALL_ME_MAYBE_MODEL_URL: http://call-me-maybe-model:8001
-      RAG_MODEL_URL: http://call-me-maybe-model:8001
+      CALL_ME_MAYBE_MODEL_URL: http://qwen3-0.6b:8001
+      RAG_MODEL_URL: http://qwen3-0.6b:8001
       DATABASE_URL: postgresql+asyncpg://traceops:${TRACEOPS_POSTGRES_PASSWORD:-traceops}@postgres:5432/traceops
       PACMAN_DATABASE_URL: postgresql+asyncpg://traceops:${TRACEOPS_POSTGRES_PASSWORD:-traceops}@postgres:5432/pacman
       TRANSCENDENCE_DATABASE_URL: postgresql+asyncpg://traceops:${TRACEOPS_POSTGRES_PASSWORD:-traceops}@postgres:5432/transcendence
@@ -76,8 +76,9 @@ services:
     networks:
       - distillation
 
-  call-me-maybe-model:
-    image: ghcr.io/callmeeric5/distillation-studio-call-me-maybe-model:${CALL_ME_MAYBE_MODEL_IMAGE_TAG:-latest}
+  qwen3-0.6b:
+    container_name: qwen3-0.6b
+    image: ghcr.io/callmeeric5/distillation-studio-qwen3-0.6b:${CALL_ME_MAYBE_MODEL_IMAGE_TAG:-latest}
     restart: unless-stopped
     environment:
       CALL_ME_MAYBE_MODEL_NAME: Qwen/Qwen3-0.6B
@@ -95,7 +96,9 @@ services:
       retries: 10
       start_period: 10m
     networks:
-      - distillation
+      distillation:
+        aliases:
+          - call-me-maybe-model
 
   frontend:
     image: ghcr.io/callmeeric5/distillation-studio-frontend:${FRONTEND_IMAGE_TAG:-latest}

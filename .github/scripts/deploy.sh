@@ -28,7 +28,7 @@ for service in "$@"; do
   case "$service" in
     api) key=API_IMAGE_TAG; api=true ;;
     frontend) key=FRONTEND_IMAGE_TAG; frontend=true ;;
-    call-me-maybe-model) key=CALL_ME_MAYBE_MODEL_IMAGE_TAG; model=true ;;
+    qwen3-0.6b) key=CALL_ME_MAYBE_MODEL_IMAGE_TAG; model=true ;;
     *) echo "Unexpected service" >&2; exit 1 ;;
   esac
   awk -v key="$key" -v sha="$sha" '
@@ -55,7 +55,7 @@ if [[ $api == true && $frontend == false ]]; then
   "${compose[@]}" exec -T frontend nginx -s reload </dev/null
 fi
 if [[ $model == true ]]; then
-  container=$("${compose[@]}" ps -q call-me-maybe-model)
+  container=$("${compose[@]}" ps -q qwen3-0.6b)
   for attempt in {1..120}; do
     status=$(docker inspect --format '{{.State.Health.Status}}' "$container")
     [[ $status == healthy ]] && break

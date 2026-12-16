@@ -64,6 +64,7 @@ class Planning(unittest.TestCase):
 
     def test_model_consumers(self):
         result = plan(["model_services/call_me_maybe/app/main.py"])
+        self.assertEqual(MODEL, "qwen3-0.6b")
         self.assertEqual(result["images"], [MODEL])
         self.assertEqual(
             result["projects"], ["call_me_maybe", "order_recovery_agent", "rag", "transcendence"]
@@ -132,6 +133,17 @@ esac
         self.assertIn(" up -d --no-deps frontend\n", commands)
         self.assertIn("API_IMAGE_TAG=old", self.config.read_text())
         self.assertNotIn("reload", commands)
+
+    def test_model_only(self):
+        commands = self.deploy(MODEL)
+        self.assertIn(f" pull {MODEL}\n", commands)
+        self.assertIn(f" up -d --no-deps {MODEL}\n", commands)
+        self.assertIn(f" ps -q {MODEL}\n", commands)
+        self.assertIn("inspect", commands)
+        self.assertEqual(
+            self.config.read_text(),
+            self.original + "CALL_ME_MAYBE_MODEL_IMAGE_TAG=" + "a" * 40 + "\n",
+        )
 
     def test_multiple_services(self):
         commands = self.deploy("api", "frontend")
